@@ -716,3 +716,64 @@ html.js [data-reveal].in { opacity: 1; transform: none; }
   .cart-btn { padding: 0 14px; }
   .cart-btn .dot-sep { display: none; }
 }
+
+
+/* بهینه‌سازی نمایش در اندازه‌های مختلف */
+html { scroll-padding-top: 76px; }
+img, canvas { max-width: 100%; }
+button, .pill, .choice, .qchoice { touch-action: manipulation; }
+@media (min-width: 901px) and (max-width: 1180px) {
+  :root { --gutter: 28px; }
+  .header-in { gap: 20px; }
+  .nav { gap: 16px; }
+  .nav a { font-size: 13px; }
+  .prod-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .pcard { min-height: 510px; padding: 22px; }
+  .scene-text { width: min(38vw, 430px); }
+  .scene-title { font-size: clamp(38px, 4.5vw, 58px); }
+  .finder-q { padding: 38px 30px; }
+}
+@media (max-width: 600px) {
+  :root { --gutter: 16px; }
+  .header, .header-in { height: 64px; }
+  .brand { font-size: 20px; }
+  .header-actions { gap: 7px; }
+  .cart-btn { height: 42px; padding-inline: 13px; font-size: 13px; }
+  .menu-btn { width: 42px; height: 42px; }
+  .scene { height: 850vh; }
+  .scene-pin { height: 100svh; }
+  .scene-text { left: 16px; right: 16px; bottom: 20px; }
+  .scene-text.has-cards { bottom: 100px; }
+  .scene-title { font-size: clamp(32px, 9vw, 40px); line-height: 1.18; }
+  .scene-sentence { font-size: 14px; line-height: 1.75; }
+  .scene-actions .pill { min-height: 42px; height: auto; padding: 10px 16px; font-size: 13px; }
+  .choices { gap: 6px; }
+  .choice { padding-inline: 12px; font-size: 12.5px; }
+  .stats { gap: 18px; }
+  .stat-value { font-size: 23px; }
+  .scard-set[data-m="1"], .scard-set[data-m="4"] { left: 10px; right: 10px; bottom: 12px; }
+  .scard { padding: 8px 10px; }
+  .scard-value { font-size: 13px; }
+  .section { padding: 68px 0 52px; }
+  .products { padding-top: 72px; }
+  .title { font-size: clamp(27px, 8vw, 36px); }
+  .pcard { padding: 18px; border-radius: 22px; }
+  .pcard-bag img { height: 210px; }
+  .pcard-row { align-items: flex-start; flex-direction: column; gap: 2px; }
+  .pcard-buy { flex-wrap: wrap; }
+  .pcard .pill { min-height: 42px; height: auto; padding: 10px 15px; }
+  .finder-q, .finder-res, .plan-txt { padding-inline: 20px; }
+  .footer-cols { gap: 24px 14px; }
+  .cart-panel { width: min(100vw, 430px); }
+  .cart-head, .cart-body { padding-inline: 18px; }
+  .cart-foot { padding: 14px 18px calc(18px + env(safe-area-inset-bottom)); }
+}
+@media (max-height: 650px) and (max-width: 900px) {
+  .scene-text { bottom: 12px; }
+  .scene-text.has-cards { bottom: 86px; }
+  .scene-title { font-size: 30px; margin-bottom: 7px; }
+  .scene-sentence { font-size: 13px; line-height: 1.55; }
+  .scene-actions { margin-top: 10px; }
+  .scene-actions .pill { min-height: 38px; height: auto; }
+  .scard-set[data-m="1"], .scard-set[data-m="4"] { bottom: 8px; }
+}
