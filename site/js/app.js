@@ -845,8 +845,22 @@
   function onResize() {
     var wasCompact = compact;
     compact = compactMQ.matches;
+    if (wasCompact !== compact) {
+      frameSet = compact ? 'mobile' : 'desktop';
+      frameUrlBase = 'frames/' + frameSet + '/';
+      for (var i = 0; i < N; i++) {
+        imgState[i] = 0;
+        decPromises[i] = null;
+        try { imgs[i].removeAttribute('src'); } catch (e) {}
+      }
+      for (var s = 0; s < POOL_SIZE; s++) {
+        slotFrame[s] = -1; slotReady[s] = 0; slotLast[s] = 0;
+      }
+      slotOf.fill(-1);
+      lastLo = -1; lastHi = -1;
+    }
     resizeScene();
-    if (wasCompact !== compact) { zonesDirty = true; }
+    zonesDirty = true;
   }
 
   function resizeScene() {
@@ -1175,51 +1189,29 @@
 
   /* ---------- صفحه‌ی بارگذاری ---------- */
   function startIntro() {
+    /* فقط فریم آغازین را آماده کن؛ بارگذاری ۹۱ تصویر در شروع حذف شد. */
     var bar = $('#loaderBar');
-    var every4 = [];
-    for (var n = 0; n < N; n += 4) every4.push(n);
-    var total = every4.length, done = 0, finished = false;
-    var timer = setTimeout(finish, 6000);
-    every4.forEach(function (n) {
-      ensureDecoded(n).then(function () {
-        releaseFrame(n);
-        done++;
-        bar.style.transform = 'scaleX(' + Math.min(1, done / total).toFixed(3) + ')';
-        if (done === total) finish();
-      });
+    var finished = false;
+    var timer = setTimeout(finish, 1800);
+    ensureDecoded(0).then(function () {
+      bar.style.transform = 'scaleX(1)';
+      finish();
     });
     function finish() {
       if (finished) return;
       finished = true;
       clearTimeout(timer);
-      bar.style.transform = 'scaleX(1)';
       started = true;
       lastLo = -1; lastHi = -1;
-      setTimeout(function () {
-        document.body.classList.add('loaded');
-        setTimeout(function () {
-          var l = $('#loader'); if (l) l.setAttribute('aria-hidden', 'true');
-        }, 700);
-        startBackground();
-      }, 180);
+      document.body.classList.add('loaded');
+      var l = $('#loader'); if (l) l.setAttribute('aria-hidden', 'true');
     }
   }
 
   function startBackground() {
-    /* بقیه‌ی فریم‌ها را بی‌صدا در پس‌زمینه بارگذاری کن (بدون decode سنگین) */
-    var queue = [];
-    for (var n = 0; n < N; n++) if (imgState[n] === 0 && !imgs[n].getAttribute('src')) queue.push(n);
-    var idx = 0;
-    function pump() {
-      var count = 0;
-      while (idx < queue.length && count < 8) {
-        var n = queue[idx++];
-        if (!imgs[n].getAttribute('src')) imgs[n].src = frameUrl(n);
-        count++;
-      }
-      if (idx < queue.length) setTimeout(pump, 40);
-    }
-    setTimeout(pump, 300);
+    /* فریم‌ها هنگام نیاز و نزدیک موقعیت اسکرول بارگذاری می‌شوند. */
+    lastLo = -1;
+    lastHi = -1;
   }
 
   /* ======================================================================
