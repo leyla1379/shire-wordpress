@@ -779,9 +779,10 @@
   /* ======================================================================
      صحنه: ویدیوی اسکرولی
      ====================================================================== */
-  var scene = null, pin = null, canvas = null, ctx = null;
+  var scene = null, pin = null, canvas = null, ctx = null, headerEl = null;
   var vw = 0, vh = 0, bmpScale = 1, compact = false;
   var zones = null, zonesDirty = true;
+  var MAXP = 8.9, maxScroll = 1;
   var POOL_SIZE = 30, POOL_W = 960, POOL_H = 540;
   var poolCanvas = [], poolCtx = [], slotFrame = [], slotReady = [], slotLast = [];
   var slotOf = new Int16Array(N).fill(-1);
@@ -798,7 +799,7 @@
   }
 
   function initScene() {
-    scene = $('#scene'); pin = $('#scenePin'); canvas = $('#sceneCanvas');
+    scene = $('#scene'); pin = $('#scenePin'); canvas = $('#sceneCanvas'); headerEl = $('#header');
     ctx = canvas.getContext('2d');
     compact = compactMQ.matches;
     frameSet = compact ? 'mobile' : 'desktop';
@@ -808,7 +809,7 @@
       var c = document.createElement('canvas');
       c.width = POOL_W; c.height = POOL_H;
       poolCanvas.push(c);
-      poolCtx.push(c.getContext('2d', { willReadFrequently: true }));
+      poolCtx.push(c.getContext('2d'));
       slotFrame.push(-1); slotReady.push(0); slotLast.push(0);
     }
     for (var i = 0; i < N; i++) {
@@ -832,7 +833,9 @@
       if (!b) return;
       var i = +b.getAttribute('data-dot');
       var m = C.scene.moments[i];
-      var top = scene.offsetTop + (m.range[0] + (m.range[1] - m.range[0]) * 0.05) * window.innerHeight;
+      var span = Math.max(1, scene.offsetHeight - pin.offsetHeight);
+      var p = m.range[0] + (m.range[1] - m.range[0]) * 0.05;
+      var top = scene.offsetTop + (p / MAXP) * span;
       window.scrollTo({ top: top, behavior: scrollBehavior() });
     });
 
@@ -843,10 +846,35 @@
   }
 
   function onResize() {
-    var wasCompact = compact;
-    compact = compactMQ.matches;
+    var nowCompact = compactMQ.matches;
+    if (nowCompact !== compact) {
+      resizeScene();
+      if (started) switchFrameSet(nowCompact);
+      else {
+        compact = nowCompact;
+        frameSet = compact ? 'mobile' : 'desktop';
+        frameUrlBase = 'frames/' + frameSet + '/';
+        zonesDirty = true;
+      }
+      return;
+    }
     resizeScene();
-    if (wasCompact !== compact) { zonesDirty = true; }
+  }
+
+  /* تغییر بین فریم‌های دسکتاپ و موبایل (چرخش گوشی یا تغییر اندازه‌ی پنجره) */
+  function switchFrameSet(isCompact) {
+    compact = isCompact;
+    frameSet = compact ? 'mobile' : 'desktop';
+    frameUrlBase = 'frames/' + frameSet + '/';
+    bgToken++;
+    for (var i = 0; i < N; i++) {
+      imgState[i] = 0; decPromises[i] = null; slotOf[i] = -1;
+      try { imgs[i].removeAttribute('src'); } catch (e) { }
+    }
+    for (var s = 0; s < POOL_SIZE; s++) { slotFrame[s] = -1; slotReady[s] = 0; slotLast[s] = 0; }
+    lastLo = -1; lastHi = -1; cur = null; zonesDirty = true;
+    decInFlight = 0;
+    startBackground();
   }
 
   function resizeScene() {
@@ -867,6 +895,7 @@
     compact = compactMQ.matches;
     zonesDirty = true;
     cur = null;
+    maxScroll = Math.max(1, scene.offsetHeight - pin.offsetHeight);
   }
 
   function computeZones() {
@@ -930,9 +959,15 @@
     if (imgState[n] === 2) return Promise.resolve();
     if (decPromises[n]) return decPromises[n];
     imgState[n] = 1;
+    var fset = frameSet;
     var img = imgs[n];
-    if (!img.getAttribute('src')) img.src = frameUrl(n);
-    var done = function () { imgState[n] = 2; decPromises[n] = null; };
+    if (img.getAttribute('src') !== frameUrl(n)) img.src = frameUrl(n);
+    decInFlight++;
+    var done = function () {
+      if (frameSet !== fset) return;
+      decInFlight = Math.max(0, decInFlight - 1);
+      imgState[n] = 2; decPromises[n] = null;
+    };
     var p;
     if (img.decode) {
       p = img.decode().catch(function () {
@@ -961,16 +996,70 @@
     try { imgs[n].removeAttribute('src'); } catch (e) { }
   }
 
+  /* لبه‌های بریده‌شده‌ی فریم (که در ویدیوی اصلی از کادر بیرون بوده‌اند)
+     نرم به پس‌زمینه محو می‌شوند تا خط برش دیده نشود */
+  var FEATHER_X = POOL_W * 0.06, FEATHER_Y = POOL_H * 0.05, EDGE_ZONE = 0.09;
+  function featherStops(g) {
+    g.addColorStop(0, 'rgba(0,0,0,1)');
+    g.addColorStop(0.45, 'rgba(0,0,0,.6)');
+    g.addColorStop(0.78, 'rgba(0,0,0,.18)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+  }
+  function featherPool(c, box) {
+    if (!box) return;
+    /* با destination-out فقط نوار لبه پاک (شفاف) می‌شود؛ بقیه‌ی تصویر دست‌نخورده می‌ماند */
+    c.globalCompositeOperation = 'destination-out';
+    var g;
+    if (box[1] < EDGE_ZONE) {
+      g = c.createLinearGradient(0, 0, 0, FEATHER_Y); featherStops(g);
+      c.fillStyle = g; c.fillRect(0, 0, POOL_W, FEATHER_Y);
+    }
+    if (box[3] > 1 - EDGE_ZONE) {
+      g = c.createLinearGradient(0, POOL_H, 0, POOL_H - FEATHER_Y); featherStops(g);
+      c.fillStyle = g; c.fillRect(0, POOL_H - FEATHER_Y, POOL_W, FEATHER_Y);
+    }
+    if (box[0] < EDGE_ZONE) {
+      g = c.createLinearGradient(0, 0, FEATHER_X, 0); featherStops(g);
+      c.fillStyle = g; c.fillRect(0, 0, FEATHER_X, POOL_H);
+    }
+    if (box[2] > 1 - EDGE_ZONE) {
+      g = c.createLinearGradient(POOL_W, 0, POOL_W - FEATHER_X, 0); featherStops(g);
+      c.fillStyle = g; c.fillRect(POOL_W - FEATHER_X, 0, FEATHER_X, POOL_H);
+    }
+    c.globalCompositeOperation = 'source-over';
+  }
   function copyToSlot(n) {
     var s = slotOf[n];
-    if (s < 0 || slotFrame[s] !== n || slotReady[s]) return;
+    if (s < 0 || slotFrame[s] !== n) return false;
+    if (slotReady[s]) return true;
+    var img = imgs[n];
+    if (!img || !img.complete || !img.naturalWidth) return false;
+    if (img.getAttribute('src') !== frameUrl(n)) return false;
     try {
-      poolCtx[s].drawImage(imgs[n], 0, 0, POOL_W, POOL_H);
+      var c = poolCtx[s];
+      c.globalCompositeOperation = 'source-over';
+      c.globalAlpha = 1;
+      c.clearRect(0, 0, POOL_W, POOL_H);
+      c.drawImage(img, 0, 0, POOL_W, POOL_H);
+      featherPool(c, DATA.boxes[n]);
       slotReady[s] = 1;
-    } catch (e) { /* تصویر هنوز آماده نیست */ }
+      return true;
+    } catch (e) { return false; }
   }
   function ensureInPool(n) {
-    ensureDecoded(n).then(function () { copyToSlot(n); });
+    var fset = frameSet;
+    ensureDecoded(n).then(function () {
+      if (frameSet !== fset) return;
+      if (copyToSlot(n)) return;
+      var tries = 0;
+      (function again() {
+        if (frameSet !== fset) return;
+        var s = slotOf[n];
+        if (s < 0 || slotFrame[s] !== n || slotReady[s]) return;
+        if (copyToSlot(n)) return;
+        if (++tries < 24) setTimeout(again, 120);
+      })();
+    });
   }
   function slotReadyFor(n) {
     var s = slotOf[n];
@@ -994,8 +1083,25 @@
       var old = slotFrame[best];
       if (old >= 0) slotOf[old] = -1;
       slotFrame[best] = n; slotOf[n] = best; slotReady[best] = 0; slotLast[best] = ++stampCounter;
-      ensureInPool(n);
     }
+  }
+
+  /* دیکد فریم‌ها را کم‌کم و از نزدیک‌ترین فریم به مرکز شروع می‌کند؛
+     در اسکرول سریع (پرش با نقطه‌ها یا نوار اسکرول) فریم‌های میانی بی‌دلیل دیکد نمی‌شوند */
+  var DECODE_INFLIGHT = 5, decInFlight = 0;
+  function pumpDecodes(center) {
+    var cand = [];
+    for (var s = 0; s < POOL_SIZE; s++) {
+      var n = slotFrame[s];
+      if (n < 0 || slotReady[s]) continue;
+      if (decPromises[n]) continue;
+      if (imgState[n] === 2) { copyToSlot(n); continue; }
+      cand.push(n);
+    }
+    var room = DECODE_INFLIGHT - decInFlight;
+    if (room <= 0 || !cand.length) return;
+    cand.sort(function (a, b) { return Math.abs(a - center) - Math.abs(b - center); });
+    for (var i = 0; i < cand.length && i < room; i++) ensureInPool(cand[i]);
   }
 
   function nearestReady(n) {
@@ -1107,7 +1213,7 @@
     lastT = now;
 
     var rect = scene.getBoundingClientRect();
-    var rawP = clamp(-rect.top / window.innerHeight, 0, 8.9);
+    var rawP = clamp(-rect.top / maxScroll, 0, 1) * MAXP;
     var rawF = frameAt(rawP);
     if (filterF1 === null) { filterF1 = rawF; filterF2 = rawF; filterP1 = rawP; filterP2 = rawP; }
     else {
@@ -1120,7 +1226,7 @@
     }
 
     /* هدر */
-    var header = $('#header');
+    var header = headerEl || (headerEl = $('#header'));
     var solid = rect.bottom <= 73;
     if (header._solid !== solid) { header._solid = solid; header.classList.toggle('solid', solid); }
 
@@ -1130,6 +1236,7 @@
 
     if (inView && started && zones) {
       fillWindow(filterF2);
+      pumpDecodes(filterF2);
       var f2 = filterF2;
       var a = Math.floor(f2), w = f2 - a, b = Math.min(N - 1, a + 1);
       var move = Math.abs(filterF1 - filterF2);
@@ -1156,7 +1263,8 @@
           ctx.globalAlpha = 1;
         } else {
           var single = we >= 0.98 ? nb : na;
-          var tgt2 = targetTransform(single, filterP2);
+          var boxF = Math.abs(single - f2) > 1.5 ? single : f2;
+          var tgt2 = targetTransform(boxF, filterP2);
           if (!cur) cur = { s: tgt2.s, dx: tgt2.dx, dy: tgt2.dy };
           else {
             var k2 = 1 - Math.exp(-dt / 45);
@@ -1182,7 +1290,7 @@
     var timer = setTimeout(finish, 6000);
     every4.forEach(function (n) {
       ensureDecoded(n).then(function () {
-        releaseFrame(n);
+        if (!started) releaseFrame(n);
         done++;
         bar.style.transform = 'scaleX(' + Math.min(1, done / total).toFixed(3) + ')';
         if (done === total) finish();
@@ -1205,12 +1313,15 @@
     }
   }
 
+  var bgToken = 0;
   function startBackground() {
     /* بقیه‌ی فریم‌ها را بی‌صدا در پس‌زمینه بارگذاری کن (بدون decode سنگین) */
+    var token = ++bgToken;
     var queue = [];
     for (var n = 0; n < N; n++) if (imgState[n] === 0 && !imgs[n].getAttribute('src')) queue.push(n);
     var idx = 0;
     function pump() {
+      if (token !== bgToken) return;
       var count = 0;
       while (idx < queue.length && count < 8) {
         var n = queue[idx++];
