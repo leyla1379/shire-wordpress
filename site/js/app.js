@@ -798,6 +798,19 @@
     return frameUrlBase + 'f' + ('00' + n).slice(-3) + '.webp';
   }
 
+  /* بافر فریم‌ها به اندازه‌ی فریم‌های همان نسخه است؛ روی موبایل بزرگ‌تر از آن،
+     فقط حافظه‌ی گوشی را پر می‌کند و انیمیشن را سنگین می‌کند */
+  function setPoolSize(isCompact) {
+    POOL_W = isCompact ? 1040 : 1280;
+    POOL_H = isCompact ? 585 : 720;
+    FEATHER_X = POOL_W * 0.06; FEATHER_Y = POOL_H * 0.05;
+    for (var s = 0; s < poolCanvas.length; s++) {
+      if (poolCanvas[s].width !== POOL_W || poolCanvas[s].height !== POOL_H) {
+        poolCanvas[s].width = POOL_W; poolCanvas[s].height = POOL_H;
+      }
+    }
+  }
+
   function initScene() {
     scene = $('#scene'); pin = $('#scenePin'); canvas = $('#sceneCanvas'); headerEl = $('#header');
     ctx = canvas.getContext('2d');
@@ -812,6 +825,7 @@
       poolCtx.push(c.getContext('2d'));
       slotFrame.push(-1); slotReady.push(0); slotLast.push(0);
     }
+    setPoolSize(compact);
     for (var i = 0; i < N; i++) {
       var im = new Image();
       im.decoding = 'async';
@@ -864,6 +878,7 @@
   /* تغییر بین فریم‌های دسکتاپ و موبایل (چرخش گوشی یا تغییر اندازه‌ی پنجره) */
   function switchFrameSet(isCompact) {
     compact = isCompact;
+    setPoolSize(compact);
     frameSet = compact ? 'mobile' : 'desktop';
     frameUrlBase = 'frames/' + frameSet + '/';
     for (var i = 0; i < N; i++) {
@@ -996,7 +1011,7 @@
 
   /* لبه‌های بریده‌شده‌ی فریم (که در ویدیوی اصلی از کادر بیرون بوده‌اند)
      نرم به پس‌زمینه محو می‌شوند تا خط برش دیده نشود */
-  var FEATHER_X = POOL_W * 0.06, FEATHER_Y = POOL_H * 0.05, EDGE_ZONE = 0.09;
+  var FEATHER_X, FEATHER_Y, EDGE_ZONE = 0.09;
   function featherStops(g) {
     g.addColorStop(0, 'rgba(0,0,0,1)');
     g.addColorStop(0.45, 'rgba(0,0,0,.6)');
