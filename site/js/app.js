@@ -783,7 +783,7 @@
   var vw = 0, vh = 0, bmpScale = 1, compact = false;
   var zones = null, zonesDirty = true;
   var MAXP = 8.9, maxScroll = 1;
-  var POOL_SIZE = 30, POOL_W = 960, POOL_H = 540;
+  var POOL_SIZE = 26, POOL_W = 1280, POOL_H = 720;
   var poolCanvas = [], poolCtx = [], slotFrame = [], slotReady = [], slotLast = [];
   var slotOf = new Int16Array(N).fill(-1);
   var imgs = [], imgState = new Uint8Array(N), decPromises = new Array(N).fill(null);
@@ -1079,14 +1079,18 @@
       }
       if (best < 0) break;
       var old = slotFrame[best];
-      if (old >= 0) slotOf[old] = -1;
+      if (old >= 0) {
+        slotOf[old] = -1;
+        /* فریم دیکدشده‌ای که دیگر در پنجره نیست آزاد می‌شود تا حافظه‌ی مرورگر بالا نرود */
+        if (imgState[old] === 2) releaseFrame(old);
+      }
       slotFrame[best] = n; slotOf[n] = best; slotReady[best] = 0; slotLast[best] = ++stampCounter;
     }
   }
 
   /* دیکد فریم‌ها را کم‌کم و از نزدیک‌ترین فریم به مرکز شروع می‌کند؛
      در اسکرول سریع (پرش با نقطه‌ها یا نوار اسکرول) فریم‌های میانی بی‌دلیل دیکد نمی‌شوند */
-  var DECODE_INFLIGHT = 5, decInFlight = 0;
+  var DECODE_INFLIGHT = 8, decInFlight = 0;
   function pumpDecodes(center) {
     var cand = [];
     for (var s = 0; s < POOL_SIZE; s++) {
