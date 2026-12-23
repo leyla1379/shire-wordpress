@@ -1301,6 +1301,24 @@
       lastLo = -1; lastHi = -1;
       document.body.classList.add('loaded');
       var l = $('#loader'); if (l) l.setAttribute('aria-hidden', 'true');
+      setTimeout(warmFrames, 0);
+    }
+
+    /* همه‌ی فریم‌ها را در پس‌زمینه (با چند درخواست همزمان) در کش مرورگر می‌گذارد،
+       تا هنگام اسکرول منتظر شبکه نمانیم و انیمیشن مثل ویدیو نرم پیش برود */
+    function warmFrames() {
+      var next = 0, active = 0, LIMIT = 4;
+      function pump() {
+        while (active < LIMIT && next < N) {
+          var n = next++;
+          active++;
+          fetch(frameUrl(n), { cache: 'force-cache' })
+            .then(function (r) { return r.arrayBuffer(); })
+            .catch(function () { })
+            .then(function () { active--; pump(); });
+        }
+      }
+      pump();
     }
   }
 
