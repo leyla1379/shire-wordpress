@@ -617,7 +617,7 @@
     bd.classList.remove('open');
     panel.classList.remove('open');
     panel.setAttribute('aria-hidden', 'true');
-    setTimeout(function () { if (!cartOpenState) bd.hidden = true; }, 320);
+    setTimeout(function () { if (!cartOpenState) bd.hidden = true; }, 280);
     if (lastFocus && lastFocus.focus) { try { lastFocus.focus(); } catch (e) { } }
   }
 
@@ -1234,7 +1234,7 @@
     var rawF = frameAt(rawP);
     if (filterF1 === null) { filterF1 = rawF; filterF2 = rawF; filterP1 = rawP; filterP2 = rawP; }
     else {
-      var k = 1 - Math.exp(-dt / 95);
+      var k = 1 - Math.exp(-dt / 70);
       filterF1 += (rawF - filterF1) * k;
       filterF2 += (filterF1 - filterF2) * k;
       filterP1 += (rawP - filterP1) * k;
@@ -1267,7 +1267,7 @@
           var tgt = targetTransform(f2, filterP2);
           if (!cur) cur = { s: tgt.s, dx: tgt.dx, dy: tgt.dy };
           else {
-            var ks = 1 - Math.exp(-dt / 45);
+            var ks = 1 - Math.exp(-dt / 32);
             cur.s += (tgt.s - cur.s) * ks; cur.dx += (tgt.dx - cur.dx) * ks; cur.dy += (tgt.dy - cur.dy) * ks;
           }
           ctx.setTransform(bmpScale, 0, 0, bmpScale, 0, 0);
@@ -1284,7 +1284,7 @@
           var tgt2 = targetTransform(boxF, filterP2);
           if (!cur) cur = { s: tgt2.s, dx: tgt2.dx, dy: tgt2.dy };
           else {
-            var k2 = 1 - Math.exp(-dt / 45);
+            var k2 = 1 - Math.exp(-dt / 32);
             cur.s += (tgt2.s - cur.s) * k2; cur.dx += (tgt2.dx - cur.dx) * k2; cur.dy += (tgt2.dy - cur.dy) * k2;
           }
           ctx.setTransform(bmpScale, 0, 0, bmpScale, 0, 0);
