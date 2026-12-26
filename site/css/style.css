@@ -198,7 +198,7 @@ body.menu-open .menu-btn span:last-child { transform: translateY(-3px) rotate(-4
 .mobile-menu-foot a { direction: ltr; display: inline-block; color: var(--ink); }
 
 /* ---------- ۳) صحنه ---------- */
-.scene { height: 680vh; position: relative; background: var(--scene); }
+.scene { height: 990vh; position: relative; background: var(--scene); }
 .scene-pin {
   position: sticky; top: 0;
   height: 100vh; height: 100svh;
@@ -743,7 +743,7 @@ button, .pill, .choice, .qchoice { touch-action: manipulation; }
   .header-actions { gap: 7px; }
   .cart-btn { height: 42px; padding-inline: 13px; font-size: 13px; }
   .menu-btn { width: 42px; height: 42px; }
-  .scene { height: 620vh; }
+  .scene { height: 850vh; }
   .scene-pin { height: 100svh; }
   .scene-text { left: 16px; right: 16px; bottom: 20px; }
   .scene-text.has-cards { bottom: 100px; }
